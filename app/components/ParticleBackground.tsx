@@ -18,10 +18,17 @@ type ShiningStar = {
   pulseSpeed: number;
 };
 
-const PARTICLE_COUNT = 150;
-const SHINING_STARS = 8;
+type ParticleBackgroundProps = {
+  particleCount?: number;
+  starCount?: number;
+  starBrightness?: number; // 0..1 multiplier
+};
 
-function ParticleBackground() {
+function ParticleBackground({
+  particleCount = 150,
+  starCount = 8,
+  starBrightness = 1,
+}: ParticleBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const shiningStarsRef = useRef<ShiningStar[]>([]);
@@ -51,23 +58,20 @@ function ParticleBackground() {
       const width = canvas.clientWidth || 800;
       const height = canvas.clientHeight || 600;
 
-      particlesRef.current = Array.from({ length: PARTICLE_COUNT }).map(() => ({
+      particlesRef.current = Array.from({ length: particleCount }).map(() => ({
         x: Math.random() * width,
         y: Math.random() * height,
         vx: (Math.random() - 0.5) * 0.3,
         vy: (Math.random() - 0.5) * 0.3,
         size: 1.5 + Math.random() * 3.5,
       }));
-
-      shiningStarsRef.current = Array.from({ length: SHINING_STARS }).map(
-        () => ({
-          x: Math.random() * width,
-          y: Math.random() * height,
-          size: 8 + Math.random() * 16,
-          pulse: Math.random() * Math.PI * 2,
-          pulseSpeed: 0.04 + Math.random() * 0.06,
-        })
-      );
+      shiningStarsRef.current = Array.from({ length: starCount }).map(() => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        size: 8 + Math.random() * 16,
+        pulse: Math.random() * Math.PI * 2,
+        pulseSpeed: 0.04 + Math.random() * 0.06,
+      }));
     };
 
     let running = true;
@@ -104,31 +108,35 @@ function ParticleBackground() {
       for (const star of shiningStars) {
         star.pulse += star.pulseSpeed;
         const base = (Math.sin(star.pulse) + 1) / 2; // 0..1
-        const intensity = 0.5 + base * 0.5; // 0.5 .. 1.0
+        const rawIntensity = (0.5 + base * 0.5) * Math.max(0, starBrightness); // allow >1 but clamp below
+        const intensity = Math.min(1, rawIntensity);
 
-        // glow
+        // soft blue star color (visible on light backgrounds)
+        const starRGB = `180,200,255`;
+
+        // glow (stronger to ensure visibility on light backgrounds)
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        ctx.shadowBlur = star.size * 6;
-        ctx.shadowColor = `rgba(255,255,255,${intensity})`;
+        ctx.shadowBlur = star.size * 10;
+        ctx.shadowColor = `rgba(${starRGB},${intensity})`;
 
         ctx.beginPath();
-        ctx.fillStyle = `rgba(255,255,255,${intensity})`;
-        ctx.arc(star.x, star.y, star.size * (1 + base * 0.5), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${starRGB},${intensity})`;
+        ctx.arc(star.x, star.y, star.size * (1 + base * 0.6), 0, Math.PI * 2);
         ctx.fill();
 
-        // sparkle cross
-        ctx.strokeStyle = `rgba(255,255,255,${intensity})`;
-        ctx.lineWidth = Math.max(1, star.size * 0.15);
+        // sparkle cross (slightly brighter center)
+        ctx.strokeStyle = `rgba(${starRGB},${Math.min(1, intensity * 1.1)})`;
+        ctx.lineWidth = Math.max(1, star.size * 0.18);
 
         ctx.beginPath();
-        ctx.moveTo(star.x - star.size * 2.5, star.y);
-        ctx.lineTo(star.x + star.size * 2.5, star.y);
+        ctx.moveTo(star.x - star.size * 2.8, star.y);
+        ctx.lineTo(star.x + star.size * 2.8, star.y);
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.moveTo(star.x, star.y - star.size * 2.5);
-        ctx.lineTo(star.x, star.y + star.size * 2.5);
+        ctx.moveTo(star.x, star.y - star.size * 2.8);
+        ctx.lineTo(star.x, star.y + star.size * 2.8);
         ctx.stroke();
 
         ctx.restore();
@@ -155,14 +163,21 @@ function ParticleBackground() {
   }, []);
 
   return (
-    <div className="pointer-events-none fixed inset-0 -z-10 h-screen w-screen overflow-hidden">
+    <div className="pointer-events-none fixed inset-0 z-0 h-screen w-screen overflow-hidden">
       <canvas
         ref={canvasRef}
         className="w-full h-full block"
         style={{ display: "block" }}
       />
 
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/20" />
+      {/* Subtle radial darkening to make stars pop on light backgrounds */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(circle at 30% 20%, rgba(0,0,0,0.06), transparent 25%), radial-gradient(circle at 70% 80%, rgba(0,0,0,0.04), transparent 35%)',
+        }}
+      />
     </div>
   );
 }

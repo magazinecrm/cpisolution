@@ -28,8 +28,9 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <ParticleBackground />
-        {children}
+        {/* Background with example settings: fewer particles, more stars, bright stars */}
+        <ParticleBackground particleCount={120} starCount={14} starBrightness={1.2} />
+        <div className="relative z-10">{children}</div>
       </body>
     </html>
   );
